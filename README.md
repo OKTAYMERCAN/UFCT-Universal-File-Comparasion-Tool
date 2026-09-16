@@ -1,6 +1,5 @@
 # 📂 UFCT (Universal File Comparison Tool)
 
-![License](https://img.shields.io/badge/license-MIT-green.svg)
 ![Python Version](https://img.shields.io/badge/python-3.x-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Cross%20Platform-darkred.svg)
 
@@ -32,4 +31,9 @@ Run the tool from your terminal or command prompt using the following syntax:
 <img width="1932" height="383" alt="Screenshot 2026-05-15 181406" src="https://github.com/user-attachments/assets/40f75c69-7246-48bf-be91-e476c68a5391" />    
 
 ---
+
+Copyright (c) 2026 Oktay Mercan https://github.com/OKTAYMERCAN/UFCT-Universal-File-Comparasion-Tool
+
+---
+
 AI used.
