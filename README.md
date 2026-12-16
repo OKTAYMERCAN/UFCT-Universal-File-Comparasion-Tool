@@ -1,27 +1,24 @@
 # 📂 UFCT (Universal File Comparison Tool)
 
-![Python Version](https://img.shields.io/badge/python-3.x-blue.svg)
-![Platform](https://img.shields.io/badge/platform-Cross%20Platform-darkred.svg)
+![Rust](https://img.shields.io/badge/rust-2021-orange.svg)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-darkred.svg)
+![License](https://img.shields.io/badge/license-GPL--3.0-green.svg)
 
 UFCT is a lightweight yet powerful utility designed to verify files across different directories and generate comprehensive reports. Whether you need a lightning-fast name check or bit-by-bit integrity verification, UFCT has you covered.
 
 ## 🚀 Key Features
 
-* ✅ **Autocheck requirements and install:** Automaticly check "openpyxl, "odf", "odfpy" requirements and install.
+* ✅ **Native & portable:** One program for Windows, Linux and macOS. No Python and no extra libraries to install.
 * ✅ **Quick Scan:** Perform high-speed comparisons based on file names.
-* ✅ **Deep Scan:** High-accuracy verification using Hash values (Checksums) to ensure file integrity.
+* ✅ **Deep Scan:** High-accuracy verification using Hash values (Checksums) to ensure file integrity. Choose MD5, SHA-1, SHA-256, SHA-512, BLAKE2b or BLAKE2s.
+* ✅ **Benchmark & choose:** Shows your CPU's hardware acceleration and times every algorithm on your own machine, so you can pick the fastest one.
 * ✅ **Backup Verification:** Ideal for comparing primary and secondary backup drives to detect missing or corrupted files.
-* ✅ **Flexible Reporting:** Export your results directly to Excel (`.xlsx`) or OpenDocument (`.ods`) formats simply by changing the file extension.
+* ✅ **Flexible Reporting:** Export your results directly to Excel (`.xlsx`) or OpenDocument (`.ods`) formats simply by changing the file extension. Results are colour-coded (green = equal, red = different, yellow = only on one side) and come with a summary sheet.
+* ✅ **English & Turkish interface:** Pick the language at start-up or with `--lang`.
 
-##  💻 Usage
-Run the tool from your terminal or command prompt using the following syntax:  
-[!NOTE]  The tool automatically detects the desired format based on the output file extension (.xlsx or .ods) you provide.  
+## 📦 Download
 
-    python "UFCT [Universal File Comparasion Tool].py" <source_directory_1> <source_directory_2> <report_name.extension>
-
-## 📦 Downloads (Release 2.0)
-
-Release 2.0 is a native Rust build: a single program, **no Python and no extra libraries needed**. Get it from the [Releases page](https://github.com/OKTAYMERCAN/UFCT-Universal-File-Comparasion-Tool/releases/latest).
+Get the latest version from the [Releases page](https://github.com/OKTAYMERCAN/UFCT-Universal-File-Comparasion-Tool/releases/latest).
 
 | Platform | File |
 | --- | --- |
@@ -30,24 +27,39 @@ Release 2.0 is a native Rust build: a single program, **no Python and no extra l
 | macOS Apple Silicon | `UFCT-2.0-macos-arm64.tar.gz` |
 | macOS Intel | `UFCT-2.0-macos-x86_64.tar.gz` |
 
-Every file is published with SHA-256 / SHA-512 / SHA-1 / MD5 checksums and a `SHA256SUMS.txt` file. Verify a download with `sha256sum -c SHA256SUMS.txt` (macOS: `shasum -a 256 -c SHA256SUMS.txt`) or `Get-FileHash <file> -Algorithm SHA256` in PowerShell.
-
-    ufct <source_directory_1> <source_directory_2> <report_name.extension>
-    ufct <source_directory_1> <source_directory_2> report.ods --lang en --mode full --algo sha256
-
-Options: `--mode quick|full`, `--algo md5|sha1|sha256|sha512|blake2b|blake2s`, `--lang en|tr`. Without options the tool asks interactively.
+Unpack the archive and run `ufct` (`ufct.exe` on Windows). Every release lists SHA-256, SHA-512, SHA-1 and MD5 checksums and includes a `SHA256SUMS.txt` file. Verify a download with `sha256sum -c SHA256SUMS.txt` (macOS: `shasum -a 256 -c SHA256SUMS.txt`) or `Get-FileHash <file> -Algorithm SHA256` in PowerShell.
 
 > [!NOTE]
 > The programs are not code-signed, so Windows SmartScreen or macOS Gatekeeper may ask for confirmation on first run. On macOS: `xattr -d com.apple.quarantine ./ufct`.
 
-## 🛠️ Build from source (Rust)
+The original Python version (1.0) is still available on the [Release 1.0](https://github.com/OKTAYMERCAN/UFCT-Universal-File-Comparasion-Tool/releases/tag/v1.0) page.
+
+## 💻 Usage
+Run the tool from your terminal or command prompt using the following syntax:  
+[!NOTE]  The tool automatically detects the desired format based on the output file extension (.xlsx or .ods) you provide.  
+
+    ufct <source_directory_1> <source_directory_2> <report_name.extension>
+
+If you give no further options, the tool asks for the language, the mode (Quick or Full) and, in Full mode, the hash algorithm. You can also skip the questions:
+
+    ufct <source_directory_1> <source_directory_2> report.ods --lang en --mode full --algo sha256
+
+| Option | Values | Meaning |
+| --- | --- | --- |
+| `--mode` | `quick`, `full` | `quick` = names and paths only, no hash. `full` = also compares hashes. |
+| `--algo` | `md5`, `sha1`, `sha256`, `sha512`, `blake2b`, `blake2s` | Hash algorithm for `full` mode. Skips the benchmark. |
+| `--lang` | `en`, `tr` | Interface language (default: English). |
+
+The report lists the file names found in each source (empty where a file is missing), their paths, and a status. In Full mode the hashes of both sides are shown too.
+
+## 🛠️ Build from source
 
 Install Rust from [rustup.rs](https://rustup.rs), then:
 
     cd rust
     cargo build --release
 
-The program is created as `rust/target/release/ufct` (`ufct.exe` on Windows). The Python script (`UFCT [Universal File Comparasion Tool].py`) still works as before.
+The program is created as `rust/target/release/ufct` (`ufct.exe` on Windows).
 
 ## 📸 Screenshots  
 
