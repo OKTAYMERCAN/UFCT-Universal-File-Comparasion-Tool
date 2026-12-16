@@ -1,4 +1,4 @@
-//! UFCT — Universal File Comparison Tool — Rust edition (v2.0)
+//! UFCT — Universal File Comparison Tool — Rust edition (v2.1)
 //!
 //! Usage / Kullanım:
 //!   ufct <folder_A> <folder_B> [report.xlsx|report.ods]

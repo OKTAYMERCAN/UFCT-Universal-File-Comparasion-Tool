@@ -24,10 +24,10 @@ Get the latest version from the [Releases page](https://github.com/OKTAYMERCAN/U
 
 | Platform | File |
 | --- | --- |
-| Windows 10/11 (x86_64) | `UFCT-2.0-windows-x86_64.zip` |
-| Linux (x86_64) | `UFCT-2.0-linux-x86_64.tar.gz` |
-| macOS Apple Silicon | `UFCT-2.0-macos-arm64.tar.gz` |
-| macOS Intel | `UFCT-2.0-macos-x86_64.tar.gz` |
+| Windows 10/11 (x86_64) | `UFCT-2.1-windows-x86_64.zip` |
+| Linux (x86_64) | `UFCT-2.1-linux-x86_64.tar.gz` |
+| macOS Apple Silicon | `UFCT-2.1-macos-arm64.tar.gz` |
+| macOS Intel | `UFCT-2.1-macos-x86_64.tar.gz` |
 
 Unpack the archive and run `ufct` (`ufct.exe` on Windows). Every release lists SHA-256, SHA-512, SHA-1 and MD5 checksums and includes a `SHA256SUMS.txt` file. Verify a download with `sha256sum -c SHA256SUMS.txt` (macOS: `shasum -a 256 -c SHA256SUMS.txt`) or `Get-FileHash <file> -Algorithm SHA256` in PowerShell.
 
