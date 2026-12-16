@@ -13,7 +13,9 @@ UFCT is a lightweight yet powerful utility designed to verify files across diffe
 * ✅ **Deep Scan:** High-accuracy verification using Hash values (Checksums) to ensure file integrity. Choose MD5, SHA-1, SHA-256, SHA-512, BLAKE2b or BLAKE2s.
 * ✅ **Benchmark & choose:** Shows your CPU's hardware acceleration and times every algorithm on your own machine, so you can pick the fastest one.
 * ✅ **Backup Verification:** Ideal for comparing primary and secondary backup drives to detect missing or corrupted files.
-* ✅ **Flexible Reporting:** Export your results directly to Excel (`.xlsx`) or OpenDocument (`.ods`) formats simply by changing the file extension. Results are colour-coded (green = equal, red = different, yellow = only on one side) and come with a summary sheet.
+* ✅ **Flexible Reporting:** Export your results to Excel (`.xlsx`) or OpenDocument (`.ods`). The tool asks which one you want, or simply use the extension of the report name. Results are colour-coded (green = equal, red = different, yellow = only on one side).
+* ✅ **Report info sheet:** Every report starts with an info sheet: the two compared folders, date and time, mode, hash algorithm, how long the comparison took and the totals.
+* ✅ **Reports are never overwritten:** Every run gets its own file name.
 * ✅ **English & Turkish interface:** Pick the language at start-up or with `--lang`.
 
 ## 📦 Download
@@ -36,11 +38,11 @@ The original Python version (1.0) is still available on the [Release 1.0](https:
 
 ## 💻 Usage
 Run the tool from your terminal or command prompt using the following syntax:  
-[!NOTE]  The tool automatically detects the desired format based on the output file extension (.xlsx or .ods) you provide.  
+[!NOTE]  The report name is optional. The tool detects the format from the extension you give (.xlsx or .ods). Without a name, or without an extension, it asks which format you want.  
 
-    ufct <source_directory_1> <source_directory_2> <report_name.extension>
+    ufct <source_directory_1> <source_directory_2> [report_name.extension]
 
-If you give no further options, the tool asks for the language, the mode (Quick or Full) and, in Full mode, the hash algorithm. You can also skip the questions:
+If you give no further options, the tool asks for the language, the mode (Quick or Full), the report format (Excel or OpenDocument) and, in Full mode, the hash algorithm. You can also skip the questions:
 
     ufct <source_directory_1> <source_directory_2> report.ods --lang en --mode full --algo sha256
 
@@ -48,9 +50,12 @@ If you give no further options, the tool asks for the language, the mode (Quick 
 | --- | --- | --- |
 | `--mode` | `quick`, `full` | `quick` = names and paths only, no hash. `full` = also compares hashes. |
 | `--algo` | `md5`, `sha1`, `sha256`, `sha512`, `blake2b`, `blake2s` | Hash algorithm for `full` mode. Skips the benchmark. |
+| `--format` | `xlsx`, `ods` | Report format, used when the report name has no extension. Skips the question. |
 | `--lang` | `en`, `tr` | Interface language (default: English). |
 
-The report lists the file names found in each source (empty where a file is missing), their paths, and a status. In Full mode the hashes of both sides are shown too.
+**Report file name:** without a name the report is called `UFCT_Report_<date>_<time>.xlsx` (or `.ods`), so every run creates a new file. If the name you give already exists, the tool never overwrites it: `report.xlsx` becomes `report_1.xlsx`, `report_2.xlsx` and so on. The console shows the file name and the duration when it finishes.
+
+**Report content:** the first sheet (*Info*) shows which two folders were compared, date and time, mode, algorithm, duration and totals. The second sheet lists the file names found in each source (empty where a file is missing), their paths, and a status. In Full mode the hashes of both sides are shown too.
 
 ## 🛠️ Build from source
 

@@ -2,7 +2,7 @@
 //!
 //! Usage / Kullanım:
 //!   ufct <folder_A> <folder_B> [report.xlsx|report.ods]
-//!        [--mode quick|full] [--algo md5|sha1|sha256|sha512|blake2b|blake2s]
+//!        [--format xlsx|ods] [--mode quick|full] [--algo md5|sha1|sha256|sha512|blake2b|blake2s]
 //!        [--lang en|tr]
 //!
 //! Single static binary: no interpreter, no extra libraries to install.
@@ -17,7 +17,7 @@ use std::error::Error;
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use walkdir::WalkDir;
 
 type Res<T> = Result<T, Box<dyn Error>>;
@@ -102,6 +102,20 @@ struct T {
     err_write: &'static str,
     fmt_xlsx: &'static str,
     fmt_ods: &'static str,
+    fmt_header: &'static str,
+    fmt_1: &'static str,
+    fmt_2: &'static str,
+    fmt_prompt: &'static str,
+    fmt_ok_xlsx: &'static str,
+    fmt_ok_ods: &'static str,
+    fmt_invalid: &'static str,
+    sum_program: &'static str,
+    sum_date: &'static str,
+    sum_duration: &'static str,
+    res_duration: &'static str,
+    unit_h: &'static str,
+    unit_min: &'static str,
+    unit_s: &'static str,
 }
 
 const EN: T = T {
@@ -154,8 +168,8 @@ const EN: T = T {
     st_only_a: "⚠ Only in A",
     st_only_b: "⚠ Only in B",
     sheet_cmp: "Comparison",
-    sheet_sum: "Summary",
-    sum_title: "COMPARISON SUMMARY",
+    sheet_sum: "Info",
+    sum_title: "COMPARISON INFO",
     sum_src_a: "Source A",
     sum_src_b: "Source B",
     sum_format: "Format",
@@ -180,6 +194,20 @@ const EN: T = T {
     err_write: "ERROR: Could not write the report: {err}",
     fmt_xlsx: "Excel (.xlsx)",
     fmt_ods: "OpenDocument (.ods)",
+    fmt_header: "REPORT FORMAT",
+    fmt_1: "  1) 📊 Excel (.xlsx)        — Opens in Excel, LibreOffice, Google Sheets",
+    fmt_2: "  2) 📄 OpenDocument (.ods)  — Open format; opens in LibreOffice, OpenOffice",
+    fmt_prompt: "  Your choice [1]: ",
+    fmt_ok_xlsx: "\n  ✔ Report format: Excel (.xlsx)\n",
+    fmt_ok_ods: "\n  ✔ Report format: OpenDocument (.ods)\n",
+    fmt_invalid: "  Enter 1 or 2.",
+    sum_program: "Program",
+    sum_date: "Date",
+    sum_duration: "Duration",
+    res_duration: "  Duration           : {d}",
+    unit_h: "h",
+    unit_min: "min",
+    unit_s: "s",
 };
 
 const TR: T = T {
@@ -232,8 +260,8 @@ const TR: T = T {
     st_only_a: "⚠ Sadece A'da",
     st_only_b: "⚠ Sadece B'de",
     sheet_cmp: "Karşılaştırma",
-    sheet_sum: "Özet",
-    sum_title: "KARŞILAŞTIRMA ÖZETİ",
+    sheet_sum: "Bilgi",
+    sum_title: "KARŞILAŞTIRMA BİLGİSİ",
     sum_src_a: "Kaynak A",
     sum_src_b: "Kaynak B",
     sum_format: "Format",
@@ -258,6 +286,20 @@ const TR: T = T {
     err_write: "HATA: Rapor yazılamadı: {err}",
     fmt_xlsx: "Excel (.xlsx)",
     fmt_ods: "OpenDocument (.ods)",
+    fmt_header: "RAPOR FORMATI",
+    fmt_1: "  1) 📊 Excel (.xlsx)        — Excel, LibreOffice, Google E-Tablolar'da açılır",
+    fmt_2: "  2) 📄 OpenDocument (.ods)  — Açık format; LibreOffice, OpenOffice'te açılır",
+    fmt_prompt: "  Seçiminiz [1]: ",
+    fmt_ok_xlsx: "\n  ✔ Rapor formatı: Excel (.xlsx)\n",
+    fmt_ok_ods: "\n  ✔ Rapor formatı: OpenDocument (.ods)\n",
+    fmt_invalid: "  1 veya 2 girin.",
+    sum_program: "Program",
+    sum_date: "Tarih",
+    sum_duration: "Süre",
+    res_duration: "  Süre               : {d}",
+    unit_h: "sa",
+    unit_min: "dk",
+    unit_s: "sn",
 };
 
 /// Replace `{key}` placeholders.
@@ -284,6 +326,21 @@ impl Lang {
         match self {
             Lang::En => &EN,
             Lang::Tr => &TR,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum ReportFormat {
+    Xlsx,
+    Ods,
+}
+
+impl ReportFormat {
+    fn ext(self) -> &'static str {
+        match self {
+            ReportFormat::Xlsx => "xlsx",
+            ReportFormat::Ods => "ods",
         }
     }
 }
@@ -340,9 +397,12 @@ struct Cli {
     src_a: PathBuf,
     /// Second folder (B)
     src_b: PathBuf,
-    /// Output file — .xlsx or .ods
-    #[arg(default_value = "comparison.xlsx")]
-    output: PathBuf,
+    /// Report file name (.xlsx or .ods). Optional: without it a name with the
+    /// date and time is used. An existing file is never overwritten.
+    output: Option<PathBuf>,
+    /// Report format when no file name with an extension is given
+    #[arg(long, value_enum)]
+    format: Option<ReportFormat>,
     /// quick = no hash | full = hash included
     #[arg(long, value_enum)]
     mode: Option<Mode>,
@@ -411,6 +471,83 @@ fn select_mode(t: &T) -> Mode {
             }
             _ => println!("{}", t.mode_invalid),
         }
+    }
+}
+
+fn select_format(t: &T) -> ReportFormat {
+    println!("\n{}", "=".repeat(62));
+    println!("  {}", t.fmt_header);
+    println!("{}\n", "=".repeat(62));
+    println!("{}\n{}\n", t.fmt_1, t.fmt_2);
+    loop {
+        match ask(t.fmt_prompt).as_deref() {
+            None | Some("") | Some("1") => {
+                println!("{}", t.fmt_ok_xlsx);
+                return ReportFormat::Xlsx;
+            }
+            Some("2") => {
+                println!("{}", t.fmt_ok_ods);
+                return ReportFormat::Ods;
+            }
+            _ => println!("{}", t.fmt_invalid),
+        }
+    }
+}
+
+/// Never overwrite: if `p` exists, try `name_1.ext`, `name_2.ext`, ...
+fn unique_path(p: PathBuf) -> PathBuf {
+    if !p.exists() {
+        return p;
+    }
+    let dir = p.parent().map(Path::to_path_buf).unwrap_or_default();
+    let stem = p
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "report".to_string());
+    let ext = p.extension().map(|e| e.to_string_lossy().into_owned());
+    let mut n: u32 = 1;
+    loop {
+        let name = match &ext {
+            Some(e) => format!("{}_{}.{}", stem, n, e),
+            None => format!("{}_{}", stem, n),
+        };
+        let cand = dir.join(name);
+        if !cand.exists() {
+            return cand;
+        }
+        n += 1;
+    }
+}
+
+/// Default report name, different on every run: UFCT_Report_2026-12-16_10-30-00.xlsx
+fn default_report_name(fmt: ReportFormat) -> String {
+    format!(
+        "UFCT_Report_{}.{}",
+        chrono::Local::now().format("%Y-%m-%d_%H-%M-%S"),
+        fmt.ext()
+    )
+}
+
+fn fmt_duration(d: Duration, t: &T) -> String {
+    let secs = d.as_secs_f64();
+    if secs < 60.0 {
+        format!("{:.2} {}", secs, t.unit_s)
+    } else if secs < 3600.0 {
+        let m = (secs / 60.0) as u64;
+        format!("{} {} {:.1} {}", m, t.unit_min, secs - (m as f64) * 60.0, t.unit_s)
+    } else {
+        let h = (secs / 3600.0) as u64;
+        let rem = secs - (h as f64) * 3600.0;
+        let m = (rem / 60.0) as u64;
+        format!(
+            "{} {} {} {} {:.0} {}",
+            h,
+            t.unit_h,
+            m,
+            t.unit_min,
+            rem - (m as f64) * 60.0,
+            t.unit_s
+        )
     }
 }
 
@@ -825,6 +962,8 @@ struct Ctx<'a> {
     algo: Option<Algo>,
     rows: &'a [Row],
     counts: Counts,
+    date: String,
+    duration: Duration,
 }
 
 impl Ctx<'_> {
@@ -840,10 +979,23 @@ impl Ctx<'_> {
         let t = self.t;
         let c = self.counts;
         let mut v = vec![
+            (
+                t.sum_program.to_string(),
+                format!("UFCT {}", env!("CARGO_PKG_VERSION")),
+                WHITE,
+                false,
+            ),
+            (t.sum_date.to_string(), self.date.clone(), WHITE, false),
             (t.sum_src_a.to_string(), self.src_a.clone(), WHITE, false),
             (t.sum_src_b.to_string(), self.src_b.clone(), WHITE, false),
             (t.sum_format.to_string(), fmt_label.to_string(), WHITE, false),
             (t.sum_mode.to_string(), self.mode_label(), WHITE, false),
+            (
+                t.sum_duration.to_string(),
+                fmt_duration(self.duration, t),
+                WHITE,
+                false,
+            ),
             (String::new(), String::new(), WHITE, false),
             (t.sum_total.to_string(), self.rows.len().to_string(), WHITE, true),
             (t.sum_both.to_string(), c.eq.to_string(), GREEN, true),
@@ -884,6 +1036,36 @@ fn write_xlsx(ctx: &Ctx, out: &Path) -> Res<()> {
     let widths: &[f64] = if ctx.mode == Mode::Quick { &widths_quick } else { &widths_full };
 
     let mut wb = Workbook::new();
+
+    // ── Info sheet (first tab) ───────────────────────────────────────────────────
+    {
+        let ws = wb.add_worksheet();
+        ws.set_name(t.sheet_sum)?;
+        ws.set_column_width(0, 34)?;
+        ws.set_column_width(1, 75)?;
+        ws.set_row_height(0, 20)?;
+        let head = xf(H_BG, H_FG, true, false, 10.0);
+        ws.write_string_with_format(0, 0, t.sum_title, &head)?;
+        ws.write_blank(0, 1, &head)?;
+
+        let lbl = xf(SHADE, BLACK, false, false, 10.0);
+        for (i, (label, value, bg, is_num)) in ctx.summary(t.fmt_xlsx).iter().enumerate() {
+            let row = (i + 1) as u32;
+            ws.set_row_height(row, 20)?;
+            let vf = xf(*bg, BLACK, false, false, 10.0).set_align(FormatAlign::Left);
+            if label.is_empty() {
+                ws.write_blank(row, 0, &lbl)?;
+                ws.write_blank(row, 1, &vf)?;
+                continue;
+            }
+            ws.write_string_with_format(row, 0, label, &lbl)?;
+            if *is_num {
+                ws.write_number_with_format(row, 1, value.parse::<f64>().unwrap_or(0.0), &vf)?;
+            } else {
+                ws.write_string_with_format(row, 1, value, &vf)?;
+            }
+        }
+    }
 
     // ── Comparison sheet ────────────────────────────────────────────────
     {
@@ -933,36 +1115,6 @@ fn write_xlsx(ctx: &Ctx, out: &Path) -> Res<()> {
                     .set_format(Format::new().set_background_color(Color::RGB(RED)));
                 ws.add_conditional_format(1, 2, n, 3, &same)?;
                 ws.add_conditional_format(1, 2, n, 3, &differ)?;
-            }
-        }
-    }
-
-    // ── Summary sheet ───────────────────────────────────────────────────
-    {
-        let ws = wb.add_worksheet();
-        ws.set_name(t.sheet_sum)?;
-        ws.set_column_width(0, 34)?;
-        ws.set_column_width(1, 55)?;
-        ws.set_row_height(0, 20)?;
-        let head = xf(H_BG, H_FG, true, false, 10.0);
-        ws.write_string_with_format(0, 0, t.sum_title, &head)?;
-        ws.write_blank(0, 1, &head)?;
-
-        let lbl = xf(SHADE, BLACK, false, false, 10.0);
-        for (i, (label, value, bg, is_num)) in ctx.summary(t.fmt_xlsx).iter().enumerate() {
-            let row = (i + 1) as u32;
-            ws.set_row_height(row, 20)?;
-            let vf = xf(*bg, BLACK, false, false, 10.0).set_align(FormatAlign::Left);
-            if label.is_empty() {
-                ws.write_blank(row, 0, &lbl)?;
-                ws.write_blank(row, 1, &vf)?;
-                continue;
-            }
-            ws.write_string_with_format(row, 0, label, &lbl)?;
-            if *is_num {
-                ws.write_number_with_format(row, 1, value.parse::<f64>().unwrap_or(0.0), &vf)?;
-            } else {
-                ws.write_string_with_format(row, 1, value, &vf)?;
             }
         }
     }
@@ -1067,56 +1219,59 @@ fn write_ods(ctx: &Ctx, out: &Path) -> Res<()> {
         ));
     }
     auto.push_str(r#"<style:style style:name="cs0" style:family="table-column"><style:table-column-properties style:column-width="8.0cm"/></style:style>"#);
-    auto.push_str(r#"<style:style style:name="cs1" style:family="table-column"><style:table-column-properties style:column-width="16.0cm"/></style:style>"#);
+    auto.push_str(r#"<style:style style:name="cs1" style:family="table-column"><style:table-column-properties style:column-width="22.0cm"/></style:style>"#);
     auto.push_str(r#"<style:style style:name="rH" style:family="table-row"><style:table-row-properties style:row-height="0.9cm" style:use-optimal-row-height="false"/></style:style>"#);
     auto.push_str(r#"<style:style style:name="rV" style:family="table-row"><style:table-row-properties style:row-height="0.55cm" style:use-optimal-row-height="false"/></style:style>"#);
 
     // ── Comparison table ────────────────────────────────────────────────
-    let mut body = String::new();
-    body.push_str(&format!(r#"<table:table table:name="{}">"#, esc(t.sheet_cmp)));
+    let mut cmp = String::new();
+    cmp.push_str(&format!(r#"<table:table table:name="{}">"#, esc(t.sheet_cmp)));
     for i in 0..cols.len() {
-        body.push_str(&format!(r#"<table:table-column table:style-name="cc{i}"/>"#));
+        cmp.push_str(&format!(r#"<table:table-column table:style-name="cc{i}"/>"#));
     }
     let head_style = sname(H_BG, true, true, 10);
-    body.push_str(r#"<table:table-row table:style-name="rH">"#);
+    cmp.push_str(r#"<table:table-row table:style-name="rH">"#);
     for col in &cols {
-        body.push_str(&ods_text_cell(&col_header(t, *col, ctx.algo), &head_style));
+        cmp.push_str(&ods_text_cell(&col_header(t, *col, ctx.algo), &head_style));
     }
-    body.push_str("</table:table-row>");
+    cmp.push_str("</table:table-row>");
 
     for (i, r) in ctx.rows.iter().enumerate() {
         let zebra = if i % 2 == 0 { SHADE } else { WHITE };
-        body.push_str(r#"<table:table-row table:style-name="rV">"#);
+        cmp.push_str(r#"<table:table-row table:style-name="rV">"#);
         for col in &cols {
             let is_status = *col == Col::Status;
             let st = sname(cell_bg(*col, r, zebra), is_status, is_status, 9);
-            body.push_str(&ods_text_cell(cell_text(t, r, *col), &st));
+            cmp.push_str(&ods_text_cell(cell_text(t, r, *col), &st));
         }
-        body.push_str("</table:table-row>");
+        cmp.push_str("</table:table-row>");
     }
-    body.push_str("</table:table>");
+    cmp.push_str("</table:table>");
 
-    // ── Summary table ───────────────────────────────────────────────────
-    body.push_str(&format!(r#"<table:table table:name="{}">"#, esc(t.sheet_sum)));
-    body.push_str(r#"<table:table-column table:style-name="cs0"/><table:table-column table:style-name="cs1"/>"#);
+    let mut sum = String::new();
+    // ── Info table (first tab) ───────────────────────────────────────────────────
+    sum.push_str(&format!(r#"<table:table table:name="{}">"#, esc(t.sheet_sum)));
+    sum.push_str(r#"<table:table-column table:style-name="cs0"/><table:table-column table:style-name="cs1"/>"#);
     let sum_head = sname(H_BG, true, false, 11);
-    body.push_str(r#"<table:table-row table:style-name="rH">"#);
-    body.push_str(&ods_text_cell(t.sum_title, &sum_head));
-    body.push_str(&ods_text_cell("", &sum_head));
-    body.push_str("</table:table-row>");
+    sum.push_str(r#"<table:table-row table:style-name="rH">"#);
+    sum.push_str(&ods_text_cell(t.sum_title, &sum_head));
+    sum.push_str(&ods_text_cell("", &sum_head));
+    sum.push_str("</table:table-row>");
     let lbl_style = sname(SHADE, false, false, 10);
     for (label, value, bg, is_num) in ctx.summary(t.fmt_ods) {
         let vs = sname(bg, false, false, 10);
-        body.push_str(r#"<table:table-row table:style-name="rV">"#);
-        body.push_str(&ods_text_cell(&label, &lbl_style));
+        sum.push_str(r#"<table:table-row table:style-name="rV">"#);
+        sum.push_str(&ods_text_cell(&label, &lbl_style));
         if is_num {
-            body.push_str(&ods_num_cell(&value, &vs));
+            sum.push_str(&ods_num_cell(&value, &vs));
         } else {
-            body.push_str(&ods_text_cell(&value, &vs));
+            sum.push_str(&ods_text_cell(&value, &vs));
         }
-        body.push_str("</table:table-row>");
+        sum.push_str("</table:table-row>");
     }
-    body.push_str("</table:table>");
+    sum.push_str("</table:table>");
+
+    let body = format!("{}{}", sum, cmp);
 
     let content = format!(
         concat!(
@@ -1185,24 +1340,40 @@ fn main() {
     let lang = select_lang(cli.lang);
     let t = lang.t();
 
-    let ext = cli
-        .output
-        .extension()
-        .map(|e| format!(".{}", e.to_string_lossy().to_lowercase()))
-        .unwrap_or_default();
-    if ext != ".xlsx" && ext != ".ods" {
-        eprintln!("{}", fill(t.err_ext, &[("ext", ext)]));
-        std::process::exit(1);
+    // The report format comes from the extension of the given name, if any.
+    let mut fmt_from_name: Option<ReportFormat> = None;
+    if let Some(ext) = cli.output.as_ref().and_then(|p| p.extension()) {
+        match ext.to_string_lossy().to_lowercase().as_str() {
+            "xlsx" => fmt_from_name = Some(ReportFormat::Xlsx),
+            "ods" => fmt_from_name = Some(ReportFormat::Ods),
+            other => {
+                eprintln!("{}", fill(t.err_ext, &[("ext", format!(".{}", other))]));
+                std::process::exit(1);
+            }
+        }
     }
 
     let mode = cli.mode.unwrap_or_else(|| select_mode(t));
+    // Extension in the name wins, then --format, otherwise ask.
+    let report_fmt = fmt_from_name
+        .or(cli.format)
+        .unwrap_or_else(|| select_format(t));
     let algo = if mode == Mode::Full {
         Some(cli.algo.unwrap_or_else(|| benchmark_and_choose(t)))
     } else {
         None
     };
 
-    // ── Scan ────────────────────────────────────────────────────────────
+    // Never overwrite an earlier report.
+    let out_path = match &cli.output {
+        Some(p) if p.extension().is_some() => unique_path(p.clone()),
+        Some(p) => unique_path(p.with_extension(report_fmt.ext())),
+        None => unique_path(PathBuf::from(default_report_name(report_fmt))),
+    };
+
+    // ── Scan & compare (timed) ──────────────────────────────────────────
+    let started = Instant::now();
+    let date = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
     let (abs_a, abs_b) = (abs(&cli.src_a), abs(&cli.src_b));
     println!("\n{}", fill(t.scan_a, &[("path", cli.src_a.display().to_string())]));
     let da = scan(&abs_a);
@@ -1218,6 +1389,7 @@ fn main() {
     }
 
     let (rows, counts) = compare(&da, &db, mode, algo);
+    let duration = started.elapsed();
 
     let ctx = Ctx {
         t,
@@ -1227,12 +1399,13 @@ fn main() {
         algo,
         rows: &rows,
         counts,
+        date,
+        duration,
     };
 
-    let (result, fmt_label) = if ext == ".xlsx" {
-        (write_xlsx(&ctx, &cli.output), t.fmt_xlsx)
-    } else {
-        (write_ods(&ctx, &cli.output), t.fmt_ods)
+    let (result, fmt_label) = match report_fmt {
+        ReportFormat::Xlsx => (write_xlsx(&ctx, &out_path), t.fmt_xlsx),
+        ReportFormat::Ods => (write_ods(&ctx, &out_path), t.fmt_ods),
     };
     if let Err(e) = result {
         eprintln!("{}", fill(t.err_write, &[("err", e.to_string())]));
@@ -1244,10 +1417,15 @@ fn main() {
         Some(a) => fill(t.res_mode_full, &[("algo", a.upper())]),
         None => t.res_mode_quick.to_string(),
     };
+    let file_name = out_path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     println!("\n{}", "=".repeat(58));
-    println!("{}", fill(t.res_saved, &[("path", cli.output.display().to_string())]));
+    println!("{}", fill(t.res_saved, &[("path", file_name)]));
     println!("{}", fill(t.res_format, &[("fmt", fmt_label.to_string())]));
     println!("{}", fill(t.res_mode, &[("mod", mode_label)]));
+    println!("{}", fill(t.res_duration, &[("d", fmt_duration(duration, t))]));
     println!("{}", fill(t.res_both, &[("n", counts.eq.to_string())]));
     if mode == Mode::Full {
         println!("{}", fill(t.res_diff, &[("n", counts.diff.to_string())]));
