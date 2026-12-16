@@ -1,0 +1,100 @@
+name: Release
+
+# Builds UFCT natively on Windows, Linux and macOS, smoke-tests each build,
+# then publishes one GitHub Release with the changelog and checksums.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (e.g. v2.0)'
+        required: true
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  target: x86_64-unknown-linux-gnu,  label: linux-x86_64,   exe: "",     smoke: true  }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc,    label: windows-x86_64, exe: ".exe", smoke: true  }
+          - { os: macos-latest,   target: aarch64-apple-darwin,      label: macos-arm64,    exe: "",     smoke: true  }
+          - { os: macos-latest,   target: x86_64-apple-darwin,       label: macos-x86_64,   exe: "",     smoke: false }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Add Rust target
+        shell: bash
+        run: rustup target add "${{ matrix.target }}"
+
+      - name: Build
+        shell: bash
+        working-directory: rust
+        run: cargo build --release --locked --target "${{ matrix.target }}"
+
+      - name: Smoke test
+        if: matrix.smoke
+        shell: bash
+        working-directory: rust
+        run: bash ../.github/scripts/smoke_test.sh "target/${{ matrix.target }}/release/ufct${{ matrix.exe }}"
+
+      - name: Package
+        shell: bash
+        run: |
+          VER="${TAG#v}"
+          bash .github/scripts/package.sh "${{ matrix.label }}" \
+            "rust/target/${{ matrix.target }}/release/ufct${{ matrix.exe }}" \
+            "$VER" . dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ufct-${{ matrix.label }}
+          path: dist/UFCT-*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ufct-*
+          merge-multiple: true
+          path: dist
+
+      - name: Checksums and release notes
+        run: |
+          VER="${TAG#v}"
+          bash .github/scripts/make_release.sh "$VER" dist out CHANGELOG.md
+          cat out/SHA256SUMS.txt
+
+      - name: Create release (draft), upload, then publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${TAG#v}"
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "Release $VER" --notes-file out/RELEASE_BODY.md
+          gh release upload "$TAG" dist/UFCT-* out/SHA256SUMS.txt --clobber
+          COUNT=$(gh release view "$TAG" --json assets --jq '.assets | length')
+          EXPECTED=$(( $(ls dist | wc -l) + 1 ))
+          if [ "$COUNT" -ne "$EXPECTED" ]; then
+            echo "Expected $EXPECTED assets, found $COUNT; leaving the release as a draft." >&2
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false --latest
