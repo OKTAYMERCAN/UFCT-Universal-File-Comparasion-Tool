@@ -9,7 +9,7 @@ on:
     branches: [release-build]
 
 env:
-  TAG: v2.0
+  TAG: v2.1
 
 jobs:
   build:
