@@ -2,6 +2,11 @@ name: Release
 
 # Builds UFCT natively on Windows, Linux and macOS, smoke-tests each build,
 # then publishes one GitHub Release with the changelog and checksums.
+#
+# Start it either by pushing a tag (v2.0, ...) or manually:
+#   Actions > Release > Run workflow > enter the tag (e.g. v2.0).
+# For a manual run the tag does not need to exist yet: it is created at the
+# selected commit when the release is published.
 on:
   push:
     tags: ['v*']
@@ -28,8 +33,6 @@ jobs:
           - { os: macos-latest,   target: x86_64-apple-darwin,       label: macos-x86_64,   exe: "",     smoke: false }
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Add Rust target
         shell: bash
@@ -68,8 +71,6 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - uses: actions/download-artifact@v4
         with:
