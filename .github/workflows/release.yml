@@ -1,23 +1,15 @@
 name: Release
 
-# Builds UFCT natively on Windows, Linux and macOS, smoke-tests each build,
-# then publishes one GitHub Release with the changelog and checksums.
-#
-# Start it either by pushing a tag (v2.0, ...) or manually:
-#   Actions > Release > Run workflow > enter the tag (e.g. v2.0).
-# For a manual run the tag does not need to exist yet: it is created at the
-# selected commit when the release is published.
+# Temporary build workflow. It lives only on the `release-build` branch, never on main.
+# Builds UFCT natively on Windows, Linux and macOS, smoke-tests each build, then
+# publishes one GitHub Release (changelog + checksums). The release tag is created
+# on the current tip of main, so the source archives contain only the clean repo.
 on:
   push:
-    tags: ['v*']
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Tag to release (e.g. v2.0)'
-        required: true
+    branches: [release-build]
 
 env:
-  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  TAG: v2.0
 
 jobs:
   build:
@@ -78,6 +70,15 @@ jobs:
           merge-multiple: true
           path: dist
 
+      - name: Resolve the commit to tag (tip of main)
+        run: |
+          git fetch --no-tags --depth=1 origin main
+          if ! git diff --quiet FETCH_HEAD HEAD -- rust; then
+            echo "rust/ on this branch differs from main; refusing to release." >&2
+            exit 1
+          fi
+          echo "MAIN_SHA=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+
       - name: Checksums and release notes
         run: |
           VER="${TAG#v}"
@@ -89,7 +90,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VER="${TAG#v}"
-          gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+          gh release create "$TAG" --draft --target "$MAIN_SHA" \
             --title "Release $VER" --notes-file out/RELEASE_BODY.md
           gh release upload "$TAG" dist/UFCT-* out/SHA256SUMS.txt --clobber
           COUNT=$(gh release view "$TAG" --json assets --jq '.assets | length')

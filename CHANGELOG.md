@@ -21,7 +21,7 @@ UFCT 2.0 is a native Rust port of the tool. It keeps every feature of 1.0 and sh
 
 ### Notes
 - Quick Scan, Deep Scan (hash), the benchmark and algorithm selector, English/Turkish interface and `.xlsx` / `.ods` reports work exactly as in 1.0.
-- The Python script is still in the repository and works as before.
+- The Python version (1.0) is no longer in the repository; it stays available on the Release 1.0 page.
 - Each build is smoke-tested on its own operating system before publishing. The Intel macOS build is cross-compiled on Apple Silicon and is not executed in CI.
 - The programs are not code-signed. Windows SmartScreen or macOS Gatekeeper may ask for confirmation on first run (macOS: `xattr -d com.apple.quarantine ./ufct`).
 
